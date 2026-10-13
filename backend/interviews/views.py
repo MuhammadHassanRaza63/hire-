@@ -23,7 +23,7 @@ from .serializers import (
     JobSerializer,
     RegisterSerializer,
 )
-from .services import pipeline
+from .services import notify, pipeline
 from .services.cv_parser import CVParseError, extract_pdf_text
 
 log = logging.getLogger(__name__)
@@ -52,6 +52,15 @@ def company_interviews(user):
         .select_related("candidate__job", "evaluation")
         .prefetch_related("turns")
     )
+
+
+def email_interview_link(interview):
+    """Best-effort candidate notification. Returns (emailed, error_message)."""
+    if not interview.candidate.email:
+        return False, "The candidate has no email address, so the link was not sent."
+    if notify.send_interview_link(interview):
+        return True, ""
+    return False, "The link could not be emailed. Copy it and send it manually."
 
 
 # --------------------------------------------------------------------------- auth
@@ -132,8 +141,16 @@ class InterviewListCreateView(APIView):
         # Slow LLM work (CV vs JD analysis + question plan) happens now, not during the call.
         pipeline.prepare_interview(interview)
 
+        # Email is best-effort: it must never fail interview creation.
+        emailed, email_error = False, ""
+        if d.get("send_email"):
+            emailed, email_error = email_interview_link(interview)
+
         interview = company_interviews(request.user).get(pk=interview.pk)
-        return Response(InterviewListSerializer(interview).data, status=status.HTTP_201_CREATED)
+        data = InterviewListSerializer(interview).data
+        data["emailed"] = emailed
+        data["email_error"] = email_error
+        return Response(data, status=status.HTTP_201_CREATED)
 
 
 class InterviewDetailView(generics.RetrieveDestroyAPIView):

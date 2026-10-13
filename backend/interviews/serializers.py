@@ -117,6 +117,7 @@ class InterviewCreateSerializer(serializers.Serializer):
     cv = serializers.FileField()
     max_questions = serializers.IntegerField(min_value=3, max_value=12, default=6)
     ttl_hours = serializers.IntegerField(min_value=1, max_value=24 * 14, default=settings.INTERVIEW_LINK_TTL_HOURS)
+    send_email = serializers.BooleanField(required=False, default=False)
 
     def validate_cv(self, f):
         if not f.name.lower().endswith(".pdf"):

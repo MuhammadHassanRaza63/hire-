@@ -16,6 +16,7 @@ export default function CandidateInterview() {
   const { token } = useParams();
   const [info, setInfo] = useState(null);
   const [loadError, setLoadError] = useState("");
+  const [consent, setConsent] = useState(false);
   const { status, caption, level, error, start, end } = useVoiceInterview(token);
 
   useEffect(() => {
@@ -45,10 +46,25 @@ export default function CandidateInterview() {
             Find a quiet spot, use headphones if you can, and speak naturally.
           </p>
           {error && <p role="alert" className="mt-6 max-w-md rounded-md bg-brick/10 px-4 py-3 text-sm text-brick">{error}</p>}
-          <button onClick={start} className="mt-8 rounded-full bg-tide px-8 py-3.5 text-lg font-medium text-white hover:bg-tide-dark">
+          <label className="mt-8 flex max-w-md cursor-pointer items-start gap-3 text-left text-sm text-slate2">
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+              className="mt-0.5 h-4 w-4 flex-none rounded border-mist text-tide focus:ring-tide"
+            />
+            <span>
+              I understand this is an AI-led interview: my voice is transcribed, and the transcript and an
+              automated evaluation are shared with {info.company_name}.
+            </span>
+          </label>
+          <button
+            onClick={start}
+            disabled={!consent}
+            className="mt-6 rounded-full bg-tide px-8 py-3.5 text-lg font-medium text-white hover:bg-tide-dark disabled:cursor-not-allowed disabled:opacity-40"
+          >
             Allow microphone and begin
           </button>
-          <p className="mt-4 text-sm text-slate2">Your voice is transcribed so the hiring team can review it.</p>
         </div>
         <PoweredBy />
       </main>

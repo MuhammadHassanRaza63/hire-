@@ -15,7 +15,10 @@ const RECOMMENDATION = {
   no_hire: ["No hire", "text-brick"],
 };
 
-const emptyForm = { job_title: "", jd_text: "", candidate_name: "", candidate_email: "", max_questions: 6, ttl_hours: 48 };
+const emptyForm = {
+  job_title: "", jd_text: "", candidate_name: "", candidate_email: "",
+  max_questions: 6, ttl_hours: 48, send_email: false,
+};
 
 export default function Dashboard() {
   const router = useRouter();
@@ -147,6 +150,24 @@ export default function Dashboard() {
               </label>
             </div>
 
+            <label className={`flex items-start gap-2.5 text-sm ${form.candidate_email ? "" : "opacity-60"}`}>
+              <input
+                type="checkbox"
+                checked={form.send_email}
+                disabled={!form.candidate_email}
+                onChange={(e) => setForm({ ...form, send_email: e.target.checked })}
+                className="mt-0.5 h-4 w-4 flex-none rounded border-mist text-tide focus:ring-tide"
+              />
+              <span>
+                Email the link to the candidate
+                <span className="block text-xs text-slate2">
+                  {form.candidate_email
+                    ? `Sends to ${form.candidate_email}`
+                    : "Add the candidate's email above to use this."}
+                </span>
+              </span>
+            </label>
+
             {error && <p role="alert" className="rounded-md bg-brick/10 px-3 py-2 text-sm text-brick">{error}</p>}
 
             <button disabled={busy} className="w-full rounded-md bg-tide px-4 py-2.5 font-medium text-white hover:bg-tide-dark disabled:opacity-60">
@@ -161,6 +182,12 @@ export default function Dashboard() {
               <button onClick={() => copy(created.interview_url)} className="mt-3 rounded-md bg-tide px-3 py-1.5 text-sm text-white hover:bg-tide-dark">
                 {copied === created.interview_url ? "Copied" : "Copy link"}
               </button>
+              {created.emailed && (
+                <p className="mt-3 text-xs text-tide-dark">Emailed to {created.candidate_email}.</p>
+              )}
+              {created.email_error && (
+                <p className="mt-3 text-xs text-brick">{created.email_error}</p>
+              )}
             </div>
           )}
         </section>
