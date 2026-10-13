@@ -12,8 +12,8 @@ export default function Nav() {
   return (
     <header className="border-b border-mist bg-white">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3">
-        <Link href="/dashboard" className="font-display text-xl font-semibold tracking-tight text-ink">
-          Voice Screen
+        <Link href="/dashboard" className="font-display text-xl font-semibold tracking-tight text-ink" aria-label="HirePlus dashboard">
+          Hire<span className="text-tide">+</span>
         </Link>
         <div className="flex items-center gap-5 text-sm">
           {company && <span className="text-slate2">{company}</span>}

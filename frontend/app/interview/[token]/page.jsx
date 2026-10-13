@@ -37,25 +37,28 @@ export default function CandidateInterview() {
 
   if (status === "idle" || (status === "error" && !caption)) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center px-6 text-center">
-        <h1 className="font-display text-4xl font-semibold sm:text-5xl">Hi {firstName}.</h1>
-        <p className="mt-4 max-w-md text-lg leading-relaxed text-slate2">
-          This is a spoken interview for the {info.job_title} role at {info.company_name}. It takes about {info.max_minutes} minutes.
-          Find a quiet spot, use headphones if you can, and speak naturally.
-        </p>
-        {error && <p role="alert" className="mt-6 max-w-md rounded-md bg-brick/10 px-4 py-3 text-sm text-brick">{error}</p>}
-        <button onClick={start} className="mt-8 rounded-full bg-tide px-8 py-3.5 text-lg font-medium text-white hover:bg-tide-dark">
-          Allow microphone and begin
-        </button>
-        <p className="mt-4 text-sm text-slate2">Your voice is transcribed so the hiring team can review it.</p>
+      <main className="flex min-h-screen flex-col items-center px-6 py-10 text-center">
+        <div className="flex w-full flex-1 flex-col items-center justify-center">
+          <h1 className="font-display text-4xl font-semibold sm:text-5xl">Hi {firstName}.</h1>
+          <p className="mt-4 max-w-md text-lg leading-relaxed text-slate2">
+            This is a spoken interview for the {info.job_title} role at {info.company_name}. It takes about {info.max_minutes} minutes.
+            Find a quiet spot, use headphones if you can, and speak naturally.
+          </p>
+          {error && <p role="alert" className="mt-6 max-w-md rounded-md bg-brick/10 px-4 py-3 text-sm text-brick">{error}</p>}
+          <button onClick={start} className="mt-8 rounded-full bg-tide px-8 py-3.5 text-lg font-medium text-white hover:bg-tide-dark">
+            Allow microphone and begin
+          </button>
+          <p className="mt-4 text-sm text-slate2">Your voice is transcribed so the hiring team can review it.</p>
+        </div>
+        <PoweredBy />
       </main>
     );
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-between px-6 py-10">
+    <main className="flex min-h-screen flex-col items-center px-6 py-10">
       <div className="h-8" />
-      <div className="flex w-full flex-col items-center">
+      <div className="flex w-full flex-1 flex-col items-center justify-center">
         <MicWave status={status} level={level} />
         <p className="mt-2 text-sm text-slate2" aria-live="polite">
           {status === "error" ? "" : STATUS_TEXT[status]}
@@ -65,22 +68,32 @@ export default function CandidateInterview() {
           <p className="mt-6 max-w-xl text-center text-lg leading-relaxed text-ink/80">{caption}</p>
         )}
       </div>
-      <button
-        onClick={end}
-        disabled={status === "error" || status === "connecting"}
-        className="text-sm text-slate2 underline-offset-4 hover:text-ink hover:underline disabled:opacity-40"
-      >
-        End interview
-      </button>
+      <div className="flex flex-col items-center gap-3">
+        <button
+          onClick={end}
+          disabled={status === "error" || status === "connecting"}
+          className="text-sm text-slate2 underline-offset-4 hover:text-ink hover:underline disabled:opacity-40"
+        >
+          End interview
+        </button>
+        <PoweredBy />
+      </div>
     </main>
   );
 }
 
 function Screen({ title, body }) {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center px-6 text-center">
-      {title && <h1 className="font-display text-4xl font-semibold">{title}</h1>}
-      {body && <p className="mt-4 max-w-md text-lg leading-relaxed text-slate2">{body}</p>}
+    <main className="flex min-h-screen flex-col items-center px-6 py-10 text-center">
+      <div className="flex w-full flex-1 flex-col items-center justify-center">
+        {title && <h1 className="font-display text-4xl font-semibold">{title}</h1>}
+        {body && <p className="mt-4 max-w-md text-lg leading-relaxed text-slate2">{body}</p>}
+      </div>
+      <PoweredBy />
     </main>
   );
+}
+
+function PoweredBy() {
+  return <p className="mt-6 text-xs text-slate2/70">Powered by HirePlus</p>;
 }

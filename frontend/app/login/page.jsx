@@ -35,7 +35,7 @@ export default function LoginPage() {
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
       <section className="hidden flex-col justify-between bg-ink p-12 text-fog lg:flex">
-        <span className="font-display text-xl font-semibold">Voice Screen</span>
+        <span className="font-display text-xl font-semibold">Hire<span className="text-tide-bright">+</span></span>
         <div className="max-w-md">
           <h1 className="font-display text-5xl font-semibold leading-[1.05]">
             The first interview happens while you sleep.

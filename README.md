@@ -1,4 +1,4 @@
-# Voice Screen - Autonomous AI Interviewer
+# HirePlus - Autonomous AI Interviewer
 
 HR pastes a job description and uploads a CV. The system creates a private, time-limited link. The candidate
 opens it, talks to an AI interviewer that has read their CV, and HR gets a scored report.

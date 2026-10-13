@@ -1,8 +1,8 @@
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 export const WS_URL = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8000";
 
-const TOKEN_KEY = "voicescreen_token";
-const COMPANY_KEY = "voicescreen_company";
+const TOKEN_KEY = "hireplus_token";
+const COMPANY_KEY = "hireplus_company";
 
 export const getToken = () => (typeof window === "undefined" ? null : localStorage.getItem(TOKEN_KEY));
 export const getCompany = () => (typeof window === "undefined" ? "" : localStorage.getItem(COMPANY_KEY) || "");

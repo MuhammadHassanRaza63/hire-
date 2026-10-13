@@ -4,7 +4,7 @@ from django.urls import include, path
 
 
 def health(request):
-    return JsonResponse({"status": "ok", "service": "voice-screen-api"})
+    return JsonResponse({"status": "ok", "service": "hireplus-api"})
 
 
 urlpatterns = [

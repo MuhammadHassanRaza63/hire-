@@ -5,8 +5,8 @@ const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-disp
 const sans = Instrument_Sans({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata = {
-  title: "Voice Screen - AI interviews for hiring teams",
-  description: "Upload a CV and a job description. An AI interviewer does the first screen and sends you a scored report.",
+  title: "HirePlus - AI interviews for hiring teams",
+  description: "Upload a CV and a job description. HirePlus runs the first screen as a spoken AI interview and sends you a scored report.",
 };
 
 export default function RootLayout({ children }) {
