@@ -1,0 +1,18 @@
+Ayesha Malik - Data Scientist
+Lahore, Pakistan
+
+Experience
+Data Scientist, RetailSense (2023 - present)
+- Built a demand forecasting model using XGBoost that reduced forecast error by 18%.
+- Created a Django dashboard for business users to explore predictions.
+- Wrote SQL pipelines for feature engineering on 20M+ rows.
+
+Junior Analyst, DataWorks (2021 - 2023)
+- Built churn prediction models with scikit-learn (logistic regression, random forest).
+- Automated weekly reporting with Python and pandas.
+
+Skills
+Python, pandas, scikit-learn, XGBoost, SQL, Django, Plotly, Git
+
+Education
+BS Computer Science, FAST-NUCES

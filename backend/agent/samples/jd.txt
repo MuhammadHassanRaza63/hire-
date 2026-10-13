@@ -1,0 +1,14 @@
+Machine Learning Engineer
+
+We are looking for an ML Engineer to build and ship predictive models for our logistics platform.
+
+Responsibilities:
+- Build, evaluate and tune supervised models (gradient boosting, neural networks) on tabular data.
+- Productionise models behind REST APIs and monitor them for drift.
+- Work with data engineers on feature pipelines in SQL and Python.
+
+Requirements:
+- 2+ years of Python and scikit-learn / XGBoost.
+- Experience with model deployment (Docker, FastAPI or Django, CI/CD).
+- Solid understanding of cross-validation, hyperparameter tuning and evaluation metrics.
+- Nice to have: MLflow, Airflow, cloud experience (AWS or GCP).

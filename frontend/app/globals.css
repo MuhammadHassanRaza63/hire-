@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body { background: #eef1f4; color: #13202e; }
+body { font-family: var(--font-sans), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+
+:focus-visible { outline: 2px solid #1f6f78; outline-offset: 2px; }
+
+/* ---- voice waveform -------------------------------------------------------- */
+@keyframes wave {
+  0%, 100% { transform: scaleY(var(--lo, 0.15)); }
+  50%      { transform: scaleY(var(--hi, 1)); }
+}
+.wave-bar {
+  transform-origin: center;
+  will-change: transform;
+  transform: scaleY(0.12);
+}
+.wave-animated { animation: wave var(--dur, 1s) ease-in-out infinite; animation-delay: var(--delay, 0s); }
+.wave-live     { transition: transform 90ms linear; }
+
+@keyframes pulse-ring {
+  0%   { transform: scale(0.9); opacity: 0.35; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+.pulse-ring { animation: pulse-ring 2.2s ease-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wave-animated, .pulse-ring { animation: none; }
+  .wave-bar { transform: scaleY(0.4); }
+}
