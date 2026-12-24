@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Nav from "../../components/Nav";
+import PageHero from "../../components/PageHero";
 import StatusBadge, { statusKey } from "../../components/StatusBadge";
 import { ScoreBar } from "../../components/ScoreDial";
 import { Avatar } from "../../components/Brand";
@@ -170,17 +171,18 @@ export default function Dashboard() {
     <div className="min-h-screen">
       <Nav />
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-        {/* ---------------- header + stats ---------------- */}
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="eyebrow">{company || "Dashboard"}</p>
-            <h1 className="mt-1.5 font-display text-3xl font-semibold tracking-tight">Interviews</h1>
-            <p className="mt-1 text-sm text-slate2">Invite candidates, follow their calls live and review scored reports.</p>
-          </div>
-        </div>
+      {/* ---------------- header ---------------- */}
+      <PageHero>
+        <p className="eyebrow text-mint-bright">{company || "Dashboard"}</p>
+        <h1 className="mt-1.5 font-display text-4xl font-bold tracking-tight sm:text-5xl">
+          Your <span className="bg-gradient-to-r from-mint-bright to-[#7ef0c4] bg-clip-text text-transparent">interviews</span>
+        </h1>
+        <p className="mt-2 max-w-xl text-white/70">Invite candidates, follow their calls live and review scored reports.</p>
+      </PageHero>
 
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <main className="relative mx-auto -mt-14 max-w-7xl px-4 pb-10 sm:-mt-16 sm:px-6">
+        {/* ---------------- stats ---------------- */}
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <Stat icon="users" label="Total candidates" value={stats.total} />
           <Stat icon="clock" label="Awaiting candidate" value={stats.waiting} />
           <Stat icon="activity" label="Completed" value={stats.completed} sub={stats.live ? `${stats.live} live now` : null} live={stats.live > 0} />
@@ -191,7 +193,7 @@ export default function Dashboard() {
           {/* ---------------- create ---------------- */}
           <section className="card min-w-0 lg:sticky lg:top-24">
             <div className="flex items-center gap-3 border-b border-mist px-5 py-4 sm:px-6">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-tide-light text-tide">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-mint text-navy-deep shadow-mint">
                 <Icon name="sparkle" className="h-[18px] w-[18px]" />
               </span>
               <div>
@@ -221,48 +223,49 @@ export default function Dashboard() {
               </FormStep>
 
               <FormStep n={2} title="The candidate">
+                {/* details on the left, CV on the right */}
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="label">Full name
-                    <input className="input" value={form.candidate_name} onChange={set("candidate_name")} required />
-                  </label>
-                  <label className="label">Email <span className="font-normal text-slate2">(optional)</span>
-                    <input type="email" className="input" value={form.candidate_email} onChange={set("candidate_email")} />
-                  </label>
-                </div>
-
-                <div>
-                  <span className="label">CV</span>
-                  {cv ? (
-                    <div className="mt-1.5 flex items-center gap-3 rounded-lg border border-tide/30 bg-tide-light/50 px-3 py-2.5">
-                      <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-white text-tide shadow-card">
-                        <Icon name="file" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{cv.name}</p>
-                        <p className="text-xs text-slate2">{(cv.size / 1024).toFixed(0)} KB, PDF</p>
-                      </div>
-                      <button type="button" onClick={clearFile} className="btn-ghost p-1.5" aria-label="Remove CV">
-                        <Icon name="x" />
-                      </button>
-                    </div>
-                  ) : (
-                    <label
-                      onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-                      onDragLeave={() => setDragging(false)}
-                      onDrop={(e) => { e.preventDefault(); setDragging(false); pickFile(e.dataTransfer.files[0]); }}
-                      className={`mt-1.5 flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-6 text-center transition ${
-                        dragging ? "border-tide bg-tide-light/60" : "border-mist bg-fog/50 hover:border-tide/50 hover:bg-tide-light/30"
-                      }`}
-                    >
-                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-tide shadow-card">
-                        <Icon name="upload" />
-                      </span>
-                      <span className="mt-2.5 text-sm font-medium">Drop the CV here or <span className="text-tide">browse</span></span>
-                      <span className="mt-0.5 text-xs text-slate2">Text-based PDF, up to 8 MB</span>
-                      <input ref={fileRef} type="file" accept="application/pdf" className="sr-only"
-                        onChange={(e) => pickFile(e.target.files[0] || null)} />
+                  <div className="space-y-3">
+                    <label className="label">Full name
+                      <input className="input" value={form.candidate_name} onChange={set("candidate_name")} required />
                     </label>
-                  )}
+                    <label className="label">Email <span className="font-normal text-slate2">(optional)</span>
+                      <input type="email" className="input" value={form.candidate_email} onChange={set("candidate_email")} />
+                    </label>
+                  </div>
+
+                  <div className="flex flex-col">
+                    <span className="label">CV</span>
+                    {cv ? (
+                      <div className="mt-1.5 flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-mint/40 bg-mint-light/60 px-3 py-3 text-center">
+                        <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-white text-mint-dark shadow-card">
+                          <Icon name="file" />
+                        </span>
+                        <p className="w-full truncate text-sm font-medium" title={cv.name}>{cv.name}</p>
+                        <p className="text-xs text-slate2">{(cv.size / 1024).toFixed(0)} KB, PDF</p>
+                        <button type="button" onClick={clearFile} className="btn-ghost btn-sm -mb-1 hover:text-brick" aria-label="Remove CV">
+                          <Icon name="x" className="h-3.5 w-3.5" /> Remove
+                        </button>
+                      </div>
+                    ) : (
+                      <label
+                        onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+                        onDragLeave={() => setDragging(false)}
+                        onDrop={(e) => { e.preventDefault(); setDragging(false); pickFile(e.dataTransfer.files[0]); }}
+                        className={`mt-1.5 flex flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-3 py-4 text-center transition ${
+                          dragging ? "border-mint bg-mint-light/60" : "border-mist bg-fog/50 hover:border-mint/60 hover:bg-mint-light/30"
+                        }`}
+                      >
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-mint-dark shadow-card">
+                          <Icon name="upload" />
+                        </span>
+                        <span className="mt-2 text-sm font-medium">Drop CV or <span className="text-mint-dark">browse</span></span>
+                        <span className="mt-0.5 text-xs text-slate2">PDF, up to 8 MB</span>
+                        <input ref={fileRef} type="file" accept="application/pdf" className="sr-only"
+                          onChange={(e) => pickFile(e.target.files[0] || null)} />
+                      </label>
+                    )}
+                  </div>
                 </div>
               </FormStep>
 
@@ -489,8 +492,8 @@ function Stat({ icon, label, value, sub, live }) {
     <div className="card p-4 sm:p-5">
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-slate2 sm:text-sm">{label}</span>
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-fog text-slate2">
-          <Icon name={icon} />
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-mint-light text-mint-dark">
+          <Icon name={icon} className="h-5 w-5" strokeWidth={2} />
         </span>
       </div>
       <p className="mt-2 font-display text-3xl font-semibold tabular-nums tracking-tight">{value}</p>
@@ -508,7 +511,7 @@ function FormStep({ n, title, children }) {
   return (
     <fieldset className="space-y-3">
       <legend className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate2">
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-ink text-[10px] text-white">{n}</span>
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-mint text-[10px] font-bold text-navy-deep">{n}</span>
         {title}
       </legend>
       {children}

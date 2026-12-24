@@ -1,5 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { api, saveSession } from "../../lib/api";
 import { Wordmark } from "../../components/Brand";
@@ -15,6 +17,10 @@ const FEATURES = [
 export default function LoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState("login");
+  // the landing page's "Get Started" links here with ?mode=register
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("mode") === "register") setMode("register");
+  }, []);
   const [form, setForm] = useState({ username: "", password: "", email: "", company_name: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,28 +47,30 @@ export default function LoginPage() {
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.15fr_1fr]">
       {/* ---------- brand panel ---------- */}
-      <section className="backdrop-ink relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <div className="grid-lines pointer-events-none absolute inset-0" />
-        <div className="relative"><Wordmark light size="text-xl" /></div>
+      <section className="relative isolate hidden overflow-hidden bg-navy-deep p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <Image src="/landing/hero.webp" alt="" fill priority sizes="60vw" className="-z-20 object-cover object-[78%_center]" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-navy-deep via-navy-deep/90 to-navy-deep/40" />
+        <div className="relative"><Link href="/" aria-label="HirePlus home"><Wordmark mint size="text-2xl" /></Link></div>
 
         <div className="relative max-w-lg">
-          <p className="eyebrow text-tide-bright">AI screening interviews</p>
-          <h1 className="mt-4 font-display text-5xl font-semibold leading-[1.05] tracking-tight">
-            The first interview happens while you sleep.
+          <p className="eyebrow text-mint-bright">AI screening interviews</p>
+          <h1 className="mt-4 font-display text-5xl font-bold leading-[1.05] tracking-tight">
+            The first interview happens{" "}
+            <span className="bg-gradient-to-r from-mint-bright to-[#7ef0c4] bg-clip-text text-transparent">while you sleep.</span>
           </h1>
-          <p className="mt-5 text-lg leading-relaxed text-white/65">
+          <p className="mt-5 text-lg leading-relaxed text-white/75">
             Paste the job description, upload a CV and send one link. Wake up to a scored, evidence-backed report.
           </p>
 
           <ul className="mt-10 space-y-5">
             {FEATURES.map(([icon, title, body]) => (
               <li key={title} className="flex gap-4">
-                <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-white/[0.07] text-tide-bright ring-1 ring-white/10">
+                <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-mint/15 text-mint-bright ring-1 ring-mint/30">
                   <Icon name={icon} className="h-5 w-5" />
                 </span>
                 <div>
                   <p className="font-medium">{title}</p>
-                  <p className="mt-0.5 text-sm leading-relaxed text-white/55">{body}</p>
+                  <p className="mt-0.5 text-sm leading-relaxed text-white/65">{body}</p>
                 </div>
               </li>
             ))}
@@ -76,10 +84,10 @@ export default function LoginPage() {
       {/* ---------- form ---------- */}
       <section className="backdrop-brand flex items-center justify-center px-5 py-12">
         <div className="w-full max-w-[400px] animate-fade-up">
-          <div className="mb-8 lg:hidden"><Wordmark /></div>
+          <div className="mb-8 lg:hidden"><Link href="/" aria-label="HirePlus home"><Wordmark /></Link></div>
 
           <div className="card card-pad sm:p-8">
-            <h2 className="font-display text-2xl font-semibold tracking-tight">
+            <h2 className="font-display text-3xl font-bold tracking-tight">
               {isLogin ? "Welcome back" : "Create your account"}
             </h2>
             <p className="mt-1.5 text-sm text-slate2">
@@ -119,7 +127,7 @@ export default function LoginPage() {
           <p className="mt-6 text-center text-sm text-slate2">
             {isLogin ? "New to HirePlus?" : "Already have an account?"}{" "}
             <button type="button" onClick={() => { setMode(isLogin ? "register" : "login"); setError(""); }}
-              className="font-medium text-tide hover:text-tide-dark hover:underline">
+              className="font-semibold text-mint-dark hover:text-tide-dark hover:underline">
               {isLogin ? "Create an account" : "Sign in"}
             </button>
           </p>

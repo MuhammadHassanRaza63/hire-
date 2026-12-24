@@ -1,4 +1,4 @@
-export const scoreColor = (pct) => (pct >= 70 ? "#2f7a4f" : pct >= 50 ? "#d08f2a" : "#b4432f");
+export const scoreColor = (pct) => (pct >= 70 ? "#0f9466" : pct >= 50 ? "#d08f2a" : "#b4432f");
 export const scoreWord = (pct) => (pct >= 80 ? "Excellent" : pct >= 70 ? "Strong" : pct >= 50 ? "Mixed" : "Weak");
 
 export default function ScoreDial({ value, label, size = 140 }) {
@@ -12,7 +12,7 @@ export default function ScoreDial({ value, label, size = 140 }) {
     <div className="flex flex-col items-center gap-3">
       <div className="relative" style={{ width: size, height: size }}>
         <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
-          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#edf1f4" strokeWidth={stroke} />
+          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#e3f8ef" strokeWidth={stroke} />
           <circle
             cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke}
             strokeLinecap="round" strokeDasharray={circ} strokeDashoffset={circ * (1 - pct / 100)}

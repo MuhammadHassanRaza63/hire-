@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import Nav from "../../../../components/Nav";
+import PageHero from "../../../../components/PageHero";
 import ScoreDial, { scoreColor } from "../../../../components/ScoreDial";
 import StatusBadge from "../../../../components/StatusBadge";
 import { Avatar } from "../../../../components/Brand";
@@ -132,18 +133,20 @@ export default function ReportPage() {
   return (
     <div className="min-h-screen">
       <Nav />
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-          <Link href="/dashboard" className="btn-ghost -ml-3"><Icon name="arrowLeft" /> All interviews</Link>
+      <PageHero className="max-w-6xl" pad="pb-28 sm:pb-32">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link href="/dashboard" className="btn -ml-3 px-3 text-white/75 hover:bg-white/10 hover:text-white"><Icon name="arrowLeft" /> All interviews</Link>
           {ev && (
-            <button onClick={printReport} className="btn-secondary">
+            <button onClick={printReport} className="btn-primary">
               <Icon name="download" /> Download PDF
             </button>
           )}
         </div>
-
+        <p className="eyebrow mt-4 text-mint-bright">Interview report</p>
+      </PageHero>
+      <main className="relative mx-auto -mt-20 max-w-6xl px-4 pb-10 sm:-mt-24 sm:px-6 print:mt-0">
         {/* ---------- header ---------- */}
-        <header className="card card-pad mt-4 flex flex-wrap items-center gap-5">
+        <header className="card card-pad flex flex-wrap items-center gap-5 shadow-lift">
           <Avatar name={iv.candidate_name} size="h-16 w-16 text-xl" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-3">

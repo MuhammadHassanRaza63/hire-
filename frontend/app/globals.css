@@ -3,10 +3,11 @@
 @tailwind utilities;
 
 @layer base {
-  html, body { background: #f4f6f8; color: #0f1b2a; }
+  html, body { background: #f3f6f7; color: #0b1f30; }
   body { font-family: Calibri, Carlito, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-  ::selection { background: #cfe8ea; }
-  :focus-visible { outline: 2px solid #1f6f78; outline-offset: 2px; }
+  ::selection { background: #c4f1dc; }
+  :focus-visible { outline: 2px solid #22c98b; outline-offset: 2px; }
+  html { scroll-behavior: smooth; }
 }
 
 @layer components {
@@ -18,25 +19,25 @@
   .label { @apply block text-sm font-medium text-ink; }
   .hint { @apply mt-1 text-xs font-normal text-slate2; }
   .input {
-    @apply mt-1.5 block w-full rounded-lg border border-mist bg-white px-3 py-2.5 text-sm text-ink
+    @apply mt-1.5 block w-full rounded-xl border border-mist bg-white px-3.5 py-2.5 text-sm text-ink
       shadow-[inset_0_1px_1px_rgba(15,27,42,0.03)] outline-none transition
       placeholder:text-slate2/60 hover:border-slate2/40
-      focus:border-tide focus:ring-4 focus:ring-tide/10;
+      focus:border-mint focus:ring-4 focus:ring-mint/15;
   }
 
   /* buttons */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition
       disabled:cursor-not-allowed disabled:opacity-50;
   }
-  .btn-primary { @apply btn bg-tide text-white shadow-glow hover:bg-tide-dark active:translate-y-px; }
-  .btn-dark { @apply btn bg-ink text-white hover:bg-ink-soft active:translate-y-px; }
-  .btn-secondary { @apply btn border border-mist bg-white text-ink hover:border-tide/40 hover:bg-tide-light/40; }
+  .btn-primary { @apply btn bg-mint text-navy-deep shadow-mint hover:bg-mint-bright active:translate-y-px; }
+  .btn-dark { @apply btn bg-navy text-white hover:bg-navy-soft active:translate-y-px; }
+  .btn-secondary { @apply btn border border-mist bg-white text-ink hover:border-mint/60 hover:bg-mint-light/50; }
   .btn-ghost { @apply btn px-3 text-slate2 hover:bg-fog hover:text-ink; }
   .btn-sm { @apply px-3 py-1.5 text-xs; }
 
   /* small bits */
-  .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.14em] text-tide; }
+  .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.14em] text-mint-dark; }
   .chip { @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium; }
   .alert-error { @apply rounded-lg border border-brick/20 bg-brick/5 px-3.5 py-2.5 text-sm text-brick; }
   .alert-ok { @apply rounded-lg border border-pine/20 bg-pine/5 px-3.5 py-2.5 text-sm text-pine; }
@@ -45,15 +46,16 @@
 /* soft brand backdrop used on auth + candidate screens */
 .backdrop-brand {
   background:
-    radial-gradient(60rem 40rem at 110% -10%, rgba(95,191,201,0.18), transparent 60%),
-    radial-gradient(50rem 36rem at -20% 110%, rgba(31,111,120,0.12), transparent 60%),
-    #f4f6f8;
+    radial-gradient(60rem 40rem at 110% -10%, rgba(63,227,164,0.16), transparent 60%),
+    radial-gradient(50rem 36rem at -20% 110%, rgba(34,201,139,0.10), transparent 60%),
+    #f3f6f7;
 }
+/* dark navy band with soft emerald light, as on the landing page */
 .backdrop-ink {
   background:
-    radial-gradient(40rem 30rem at 85% 10%, rgba(95,191,201,0.22), transparent 60%),
-    radial-gradient(36rem 28rem at 0% 100%, rgba(31,111,120,0.35), transparent 60%),
-    #0f1b2a;
+    radial-gradient(40rem 30rem at 85% 0%, rgba(34,201,139,0.20), transparent 60%),
+    radial-gradient(36rem 28rem at 0% 100%, rgba(10,59,63,0.9), transparent 65%),
+    linear-gradient(120deg, #04121d, #071c2c 55%, #0a3b3f);
 }
 .grid-lines {
   background-image:

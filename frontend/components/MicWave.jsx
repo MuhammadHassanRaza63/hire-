@@ -27,8 +27,8 @@ export default function MicWave({ status, level = 0 }) {
     <div className="relative my-4 flex h-48 w-full max-w-xl items-center justify-center overflow-hidden sm:h-60" aria-hidden="true">
       {(speaking || listening) && (
         <>
-          <span className={`pulse-ring absolute h-44 w-44 rounded-full ${listening ? "bg-pine/15" : "bg-tide/20"}`} />
-          <span className={`pulse-ring absolute h-44 w-44 rounded-full ${listening ? "bg-pine/15" : "bg-tide/20"}`} style={{ animationDelay: "1.1s" }} />
+          <span className={`pulse-ring absolute h-44 w-44 rounded-full ${listening ? "bg-mint/20" : "bg-navy/10"}`} />
+          <span className={`pulse-ring absolute h-44 w-44 rounded-full ${listening ? "bg-mint/20" : "bg-navy/10"}`} style={{ animationDelay: "1.1s" }} />
         </>
       )}
       <div className="relative flex h-full w-full items-center justify-center gap-[5px]">
@@ -38,7 +38,7 @@ export default function MicWave({ status, level = 0 }) {
             height: "100%",
             width: "6px",
             borderRadius: "999px",
-            background: speaking ? "#1f6f78" : listening ? "#2f7a4f" : "#9fb2bf",
+            background: speaking ? "#0b2a3d" : listening ? "#22c98b" : "#a9bcc4",
           };
 
           if (live) {

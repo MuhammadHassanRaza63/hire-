@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import MicWave from "../../../components/MicWave";
 import { Wordmark } from "../../../components/Brand";
+import Wave from "../../../components/Wave";
 import Icon from "../../../components/Icon";
 import Spinner from "../../../components/Spinner";
 import { api } from "../../../lib/api";
@@ -11,8 +12,8 @@ import { useVoiceInterview } from "../../../lib/useVoiceInterview";
 const STATUS = {
   connecting: { text: "Connecting...", tone: "bg-fog text-slate2", dot: "bg-slate2/50" },
   thinking: { text: "Interviewer is thinking", tone: "bg-fog text-slate2", dot: "bg-slate2 animate-pulse" },
-  speaking: { text: "Interviewer is speaking", tone: "bg-tide-light text-tide-dark", dot: "bg-tide animate-pulse" },
-  listening: { text: "Your turn. Speak when you're ready.", tone: "bg-[#e9f4ed] text-pine", dot: "bg-pine animate-pulse" },
+  speaking: { text: "Interviewer is speaking", tone: "bg-navy text-white", dot: "bg-mint-bright animate-pulse" },
+  listening: { text: "Your turn. Speak when you're ready.", tone: "bg-mint-light text-mint-dark ring-1 ring-mint/40", dot: "bg-mint animate-pulse" },
 };
 
 const TIPS = [
@@ -70,8 +71,8 @@ export default function CandidateInterview() {
             <div className="backdrop-ink relative px-6 py-8 text-white sm:px-8">
               <div className="grid-lines pointer-events-none absolute inset-0" />
               <div className="relative">
-                <p className="eyebrow text-tide-bright">{info.company_name}</p>
-                <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">Hi {firstName}, welcome.</h1>
+                <p className="eyebrow text-mint-bright">{info.company_name}</p>
+                <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">Hi {firstName}, <span className="text-mint-bright">welcome.</span></h1>
                 <p className="mt-3 leading-relaxed text-white/70">
                   This is a short spoken interview for the <span className="font-medium text-white">{info.job_title}</span> role,
                   led by an AI interviewer that has read your CV.
@@ -87,7 +88,7 @@ export default function CandidateInterview() {
               <ul className="grid gap-3 sm:grid-cols-3">
                 {TIPS.map(([icon, title, body]) => (
                   <li key={title} className="flex gap-3 rounded-xl border border-mist bg-fog/50 p-3.5 sm:block">
-                    <span className="flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-white text-tide shadow-card"><Icon name={icon} /></span>
+                    <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-mint-light text-mint-dark"><Icon name={icon} strokeWidth={2} /></span>
                     <div>
                       <p className="text-sm font-medium sm:mt-2.5">{title}</p>
                       <p className="mt-0.5 text-xs leading-relaxed text-slate2">{body}</p>
@@ -98,12 +99,12 @@ export default function CandidateInterview() {
 
               {error && <p role="alert" className="alert-error mt-5">{error}</p>}
 
-              <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-xl border border-mist p-4 text-sm text-slate2 transition hover:border-tide/40">
+              <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-xl border border-mist p-4 text-sm text-slate2 transition hover:border-mint/60">
                 <input
                   type="checkbox"
                   checked={consent}
                   onChange={(e) => setConsent(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 flex-none accent-tide"
+                  className="mt-0.5 h-4 w-4 flex-none accent-mint"
                 />
                 <span>
                   I understand this is an AI-led interview: my voice is transcribed, and the transcript and an
@@ -111,7 +112,7 @@ export default function CandidateInterview() {
                 </span>
               </label>
 
-              <button onClick={start} disabled={!consent} className="btn-primary mt-5 w-full rounded-xl py-3.5 text-base">
+              <button onClick={start} disabled={!consent} className="btn-primary mt-5 w-full py-3.5 text-base">
                 <Icon name="mic" className="h-5 w-5" />
                 Allow microphone and begin
               </button>
@@ -129,7 +130,7 @@ export default function CandidateInterview() {
     <Shell
       company={info.company_name}
       right={inCall && (
-        <span className="chip gap-1.5 bg-white font-mono tabular-nums text-slate2 ring-1 ring-mist">
+        <span className="chip gap-1.5 bg-white/10 font-mono tabular-nums text-white ring-1 ring-white/15">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brick" /> {clock(elapsed)}
         </span>
       )}
@@ -173,12 +174,15 @@ export default function CandidateInterview() {
 function Shell({ company, right, children }) {
   return (
     <div className="backdrop-brand flex min-h-screen flex-col">
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-5 py-5">
-        <Wordmark />
-        <div className="flex items-center gap-3">
-          {right}
-          {company && !right && <span className="text-sm text-slate2">Interview for {company}</span>}
+      <header className="backdrop-ink relative overflow-hidden pb-10 text-white">
+        <div className="relative mx-auto flex w-full max-w-5xl items-center justify-between px-5 py-5">
+          <Wordmark mint />
+          <div className="flex items-center gap-3">
+            {right}
+            {company && !right && <span className="text-sm text-white/70">Interview for {company}</span>}
+          </div>
         </div>
+        <Wave className="h-10" />
       </header>
       <main className="flex flex-1 flex-col items-center justify-center px-5 pb-10">{children}</main>
       <footer className="pb-6 text-center text-xs text-slate2/70">
@@ -189,14 +193,14 @@ function Shell({ company, right, children }) {
 }
 
 function Screen({ icon, tone, title, body, loading }) {
-  const toneCls = tone === "pine" ? "bg-[#e9f4ed] text-pine" : tone === "brick" ? "bg-[#fbecea] text-brick" : "bg-tide-light text-tide";
+  const toneCls = tone === "pine" ? "bg-mint text-navy-deep shadow-mint" : tone === "brick" ? "bg-[#fbecea] text-brick" : "bg-mint-light text-mint-dark";
   return (
     <Shell>
       {loading ? (
         <Spinner className="h-6 w-6 text-tide" />
       ) : (
         <div className="card w-full max-w-md animate-fade-up px-8 py-10 text-center">
-          <span className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl ${toneCls}`}>
+          <span className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full ${toneCls}`}>
             <Icon name={icon} className="h-6 w-6" strokeWidth={2} />
           </span>
           <h1 className="mt-5 font-display text-2xl font-semibold tracking-tight">{title}</h1>
