@@ -1,0 +1,68 @@
+# Render Blueprint: PostgreSQL + Key Value (Redis) + Django API (Daphne) + Next.js frontend.
+# The cross-service URLs below are set after the first deploy, once Render has assigned the
+# *.onrender.com hostnames. NEXT_PUBLIC_* are baked into the frontend at build time: redeploy
+# the frontend after changing them.
+databases:
+  - name: hireplus-db
+    plan: free
+    region: singapore
+    databaseName: hireplus
+    user: hireplus
+
+services:
+  - type: keyvalue
+    name: hireplus-redis
+    plan: free
+    region: singapore
+    ipAllowList: []            # reachable only from services in this workspace
+
+  - type: web
+    name: hireplus-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: GROQ_API_KEY
+        sync: false
+      - key: NUM_PROXIES
+        value: "1"
+      - key: DJANGO_ALLOWED_HOSTS
+        value: "localhost"
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: DB_NAME
+        fromDatabase: {name: hireplus-db, property: database}
+      - key: DB_USER
+        fromDatabase: {name: hireplus-db, property: user}
+      - key: DB_PASSWORD
+        fromDatabase: {name: hireplus-db, property: password}
+      - key: DB_HOST
+        fromDatabase: {name: hireplus-db, property: host}
+      - key: DB_PORT
+        fromDatabase: {name: hireplus-db, property: port}
+      - key: REDIS_URL
+        fromService: {type: keyvalue, name: hireplus-redis, property: connectionString}
+
+  - type: web
+    name: hireplus-web
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
+    envVars:
+      - key: NEXT_PUBLIC_API_URL
+        sync: false
+      - key: NEXT_PUBLIC_WS_URL
+        sync: false

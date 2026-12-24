@@ -19,6 +19,9 @@ _DEV_SECRET = "dev-insecure-change-me"
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", _DEV_SECRET)
 DEBUG = env_bool("DJANGO_DEBUG", True)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+# Render sets this to the service's own *.onrender.com hostname.
+if os.getenv("RENDER_EXTERNAL_HOSTNAME"):
+    ALLOWED_HOSTS.append(os.getenv("RENDER_EXTERNAL_HOSTNAME"))
 
 if not DEBUG:
     # Refuse to boot a production server with development secrets.
