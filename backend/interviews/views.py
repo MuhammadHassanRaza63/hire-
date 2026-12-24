@@ -11,12 +11,14 @@ from rest_framework.authtoken.models import Token
 from rest_framework.authtoken.views import ObtainAuthToken
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from agent.evaluation import generate_report
 
 from .models import Candidate, Company, Interview, JobPosting
 from .serializers import (
+    ExtendInterviewSerializer,
     InterviewCreateSerializer,
     InterviewDetailSerializer,
     InterviewListSerializer,
@@ -67,6 +69,8 @@ def email_interview_link(interview):
 class RegisterView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
 
     def post(self, request):
         ser = RegisterSerializer(data=request.data)
@@ -79,6 +83,8 @@ class RegisterView(APIView):
 class LoginView(ObtainAuthToken):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]  # slows down password guessing
+    throttle_scope = "auth"
 
     def post(self, request, *args, **kwargs):
         ser = self.serializer_class(data=request.data, context={"request": request})
@@ -103,6 +109,13 @@ class JobListView(generics.ListAPIView):
 
 
 class InterviewListCreateView(APIView):
+    def get_throttles(self):
+        # Creating an interview runs paid LLM calls, so it gets its own, tighter limit.
+        if self.request.method == "POST":
+            self.throttle_scope = "create_interview"
+            return [ScopedRateThrottle()]
+        return super().get_throttles()
+
     def get(self, request):
         qs = company_interviews(request.user)
         return Response(InterviewListSerializer(qs, many=True).data)
@@ -161,6 +174,35 @@ class InterviewDetailView(generics.RetrieveDestroyAPIView):
 
     def perform_destroy(self, instance):
         instance.candidate.delete()  # cascades to the interview, transcript and evaluation
+
+
+class ExtendInterviewView(APIView):
+    """Give the candidate more time: push the expiry forward and optionally re-send the link."""
+
+    def post(self, request, pk):
+        interview = get_object_or_404(company_interviews(request.user), pk=pk)
+        if interview.status == Interview.Status.COMPLETED:
+            return Response(
+                {"detail": "This interview is already completed."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        ser = ExtendInterviewSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+
+        base = max(timezone.now(), interview.expires_at)
+        interview.expires_at = base + timedelta(hours=d["hours"])
+        interview.save(update_fields=["expires_at"])
+
+        emailed, email_error = False, ""
+        if d.get("send_email"):
+            emailed, email_error = email_interview_link(interview)
+
+        interview = company_interviews(request.user).get(pk=pk)
+        data = InterviewDetailSerializer(interview).data
+        data["emailed"] = emailed
+        data["email_error"] = email_error
+        return Response(data)
 
 
 class EvaluateInterviewView(APIView):

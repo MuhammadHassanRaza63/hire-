@@ -24,11 +24,11 @@ export default function MicWave({ status, level = 0 }) {
   const drive = Math.min(1, level * 5.5);
 
   return (
-    <div className="relative flex h-72 w-full max-w-xl items-center justify-center" aria-hidden="true">
+    <div className="relative my-4 flex h-48 w-full max-w-xl items-center justify-center overflow-hidden sm:h-60" aria-hidden="true">
       {(speaking || listening) && (
         <>
-          <span className="pulse-ring absolute h-44 w-44 rounded-full bg-tide/20" />
-          <span className="pulse-ring absolute h-44 w-44 rounded-full bg-tide/20" style={{ animationDelay: "1.1s" }} />
+          <span className={`pulse-ring absolute h-44 w-44 rounded-full ${listening ? "bg-pine/15" : "bg-tide/20"}`} />
+          <span className={`pulse-ring absolute h-44 w-44 rounded-full ${listening ? "bg-pine/15" : "bg-tide/20"}`} style={{ animationDelay: "1.1s" }} />
         </>
       )}
       <div className="relative flex h-full w-full items-center justify-center gap-[5px]">
@@ -38,11 +38,11 @@ export default function MicWave({ status, level = 0 }) {
             height: "100%",
             width: "6px",
             borderRadius: "999px",
-            background: speaking ? "#1f6f78" : listening ? "#13202e" : "#8aa3b0",
+            background: speaking ? "#1f6f78" : listening ? "#2f7a4f" : "#9fb2bf",
           };
 
           if (live) {
-            const h = 0.1 + Math.min(1, drive * env * (0.55 + r * 0.9));
+            const h = Math.min(0.95, 0.1 + drive * env * (0.55 + r * 0.9));
             return (
               <span
                 key={i}
@@ -60,7 +60,8 @@ export default function MicWave({ status, level = 0 }) {
               style={{
                 ...base,
                 "--lo": speaking ? 0.12 + r * 0.12 : 0.1,
-                "--hi": speaking ? 0.35 + env * (0.55 + r * 0.45) : 0.1 + env * 0.22,
+                // keep peaks below 1 so bars never spill out of the wave box
+                "--hi": speaking ? Math.min(0.92, 0.3 + env * (0.45 + r * 0.3)) : 0.1 + env * 0.22,
                 "--dur": speaking ? `${0.55 + r * 0.55}s` : `${1.8 + r * 0.8}s`,
                 "--delay": `${-r * 1.2}s`,
                 opacity: 0.45 + env * 0.55,

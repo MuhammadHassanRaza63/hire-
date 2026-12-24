@@ -11,6 +11,12 @@ class RegisterSerializer(serializers.Serializer):
     password = serializers.CharField(min_length=8, write_only=True)
     company_name = serializers.CharField(max_length=200)
 
+    def validate_password(self, value):
+        from django.contrib.auth.password_validation import validate_password
+
+        validate_password(value)
+        return value
+
     def validate_username(self, value):
         if HRUser.objects.filter(username__iexact=value).exists():
             raise serializers.ValidationError("This username is already taken.")
@@ -109,6 +115,11 @@ class InterviewDetailSerializer(InterviewListSerializer):
         return [t.get("topic", "") for t in (obj.agent_state or {}).get("plan", [])]
 
 
+class ExtendInterviewSerializer(serializers.Serializer):
+    hours = serializers.IntegerField(min_value=1, max_value=24 * 14, default=settings.INTERVIEW_LINK_TTL_HOURS)
+    send_email = serializers.BooleanField(required=False, default=False)
+
+
 class InterviewCreateSerializer(serializers.Serializer):
     candidate_name = serializers.CharField(max_length=200)
     candidate_email = serializers.EmailField(required=False, allow_blank=True, default="")
@@ -122,6 +133,6 @@ class InterviewCreateSerializer(serializers.Serializer):
     def validate_cv(self, f):
         if not f.name.lower().endswith(".pdf"):
             raise serializers.ValidationError("CV must be a PDF file.")
-        if f.size > 8 * 1024 * 1024:
+        if f.size > settings.CV_MAX_BYTES:
             raise serializers.ValidationError("CV must be smaller than 8 MB.")
         return f

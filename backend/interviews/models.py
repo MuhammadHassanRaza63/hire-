@@ -2,7 +2,14 @@ import uuid
 
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils import timezone
+
+
+def cv_upload_path(instance, filename):
+    """Store CVs under a random name: no candidate name or original filename on disk."""
+    return f"cvs/{uuid.uuid4().hex}.pdf"
 
 
 class Company(models.Model):
@@ -38,12 +45,19 @@ class Candidate(models.Model):
     job = models.ForeignKey(JobPosting, on_delete=models.CASCADE, related_name="candidates")
     name = models.CharField(max_length=200)
     email = models.EmailField(blank=True)
-    cv_file = models.FileField(upload_to="cvs/")
+    cv_file = models.FileField(upload_to=cv_upload_path)
     cv_text = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return self.name
+
+
+@receiver(post_delete, sender=Candidate)
+def delete_cv_file(sender, instance, **kwargs):
+    """Deleting a candidate must also remove their CV from disk (privacy)."""
+    if instance.cv_file:
+        instance.cv_file.delete(save=False)
 
 
 class Interview(models.Model):

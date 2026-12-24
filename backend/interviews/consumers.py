@@ -4,10 +4,13 @@ Protocol (browser <-> server)
   client -> {"type": "start"}          begin (or resume) the interview
   client -> <binary>                   one complete spoken answer (webm/mp4/ogg), detected by browser-side VAD
   client -> {"type": "end"}            candidate ends early
+  client -> {"type": "nudge"}          the candidate has been silent for a while
 
   server -> {"type": "connected", ...}
   server -> {"type": "thinking"}
-  server -> {"type": "ai_text", "text", "final", "has_audio"}   followed by <binary mp3> when has_audio
+  server -> {"type": "ai_text", "text", "final", "has_audio", "chunk_index", "chunk_count"}
+                                       one per sentence-group of the reply; each is followed by
+                                       its <binary mp3> when has_audio
   server -> {"type": "no_speech"}      nothing usable heard; client should listen again
   server -> {"type": "ended"}          interview finished
   server -> {"type": "error", "code", "message"}
@@ -19,6 +22,7 @@ import logging
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
+from django.conf import settings
 from django.utils import timezone
 
 from agent.evaluation import generate_report
@@ -28,6 +32,8 @@ from interviews.services import pipeline, speech
 
 log = logging.getLogger(__name__)
 _background_tasks = set()  # keep strong refs so tasks are not garbage collected
+MAX_NUDGES_PER_QUESTION = 1
+NUDGE_TEXT = "Take your time. If you'd like me to repeat or rephrase the question, just say so."
 
 
 class InterviewConsumer(AsyncWebsocketConsumer):
@@ -35,6 +41,8 @@ class InterviewConsumer(AsyncWebsocketConsumer):
     state = None
     started_at = None
     busy = False
+    group = None
+    nudges = 0
 
     # ------------------------------------------------------------------ lifecycle
     async def connect(self):
@@ -52,15 +60,35 @@ class InterviewConsumer(AsyncWebsocketConsumer):
         self.interview_id = info["id"]
         self.state = info["state"]
         self.started_at = info["started_at"]
+
+        # One live session per interview: a newer tab (or a reconnect) takes over and the
+        # older socket is closed, so two sockets never run turns on the same state.
+        self.group = f"interview-{self.interview_id}"
+        await self.channel_layer.group_send(
+            self.group, {"type": "session.takeover", "channel": self.channel_name}
+        )
+        await self.channel_layer.group_add(self.group, self.channel_name)
         await self._send_json({
             "type": "connected",
             "candidate_name": info["candidate_name"],
             "job_title": info["job_title"],
         })
 
+    async def disconnect(self, code):
+        if self.group:
+            await self.channel_layer.group_discard(self.group, self.channel_name)
+
+    async def session_takeover(self, event):
+        if event.get("channel") == self.channel_name:
+            return
+        self.interview_id = None  # ignore anything else this socket sends
+        await self._fail("taken_over", "This interview was opened in another tab or window.")
+
     async def receive(self, text_data=None, bytes_data=None):
         if self.interview_id is None:
             return
+        if bytes_data and len(bytes_data) > settings.WS_MAX_AUDIO_BYTES:
+            return await self._send_json({"type": "no_speech", "reason": "too_long"})
         if bytes_data:
             return await self._guarded(self._handle_audio, bytes_data, soft=True)
         if text_data:
@@ -73,6 +101,8 @@ class InterviewConsumer(AsyncWebsocketConsumer):
                 await self._guarded(self._handle_start)
             elif kind == "end":
                 await self._guarded(self._handle_early_end)
+            elif kind == "nudge":
+                await self._guarded(self._handle_nudge)
 
     # ------------------------------------------------------------------ handlers
     async def _handle_start(self):
@@ -95,7 +125,7 @@ class InterviewConsumer(AsyncWebsocketConsumer):
             return await self._send_json({"type": "no_speech"})
 
         await self._send_json({"type": "thinking"})
-        text = await speech.transcribe(data)
+        text = await speech.transcribe(data, prompt=speech.stt_prompt(self.state))
         if len(text) < 2:
             return await self._send_json({"type": "no_speech"})
 
@@ -104,11 +134,19 @@ class InterviewConsumer(AsyncWebsocketConsumer):
         state["elapsed_seconds"] = self._elapsed()
         state = await run_turn(state)
 
+        self.nudges = 0
         await self._commit(state, candidate_text=text, ai_text=state.get("reply"))
         done = state.get("phase") == "done"
         await self._speak(state["reply"], final=done)
         if done:
             await self._finish()
+
+    async def _handle_nudge(self):
+        """A gentle prompt after a long silence. Not an LLM turn, and not saved to the state."""
+        if self.state.get("phase") != "interview" or self.nudges >= MAX_NUDGES_PER_QUESTION:
+            return
+        self.nudges += 1
+        await self._speak(NUDGE_TEXT)
 
     async def _handle_early_end(self):
         await self._finish()
@@ -137,14 +175,27 @@ class InterviewConsumer(AsyncWebsocketConsumer):
         return int((timezone.now() - self.started_at).total_seconds()) if self.started_at else 0
 
     async def _speak(self, text: str, final: bool = False):
-        audio = b""
-        try:
-            audio = await speech.synthesize(text)
-        except Exception:
-            log.exception("TTS failed; client will fall back to browser speech")
-        await self._send_json({"type": "ai_text", "text": text, "final": final, "has_audio": bool(audio)})
-        if audio:
-            await self.send(bytes_data=audio)
+        if not text:
+            return
+        chunks = speech.chunk_text_for_tts(text)
+        if not chunks:
+            return
+        for idx, chunk in enumerate(chunks):
+            audio = b""
+            try:
+                audio = await speech.synthesize(chunk)
+            except Exception:
+                log.exception("TTS failed; client will fall back to browser speech")
+            await self._send_json({
+                "type": "ai_text",
+                "text": chunk,
+                "final": final and idx == len(chunks) - 1,
+                "has_audio": bool(audio),
+                "chunk_index": idx,
+                "chunk_count": len(chunks),
+            })
+            if audio:
+                await self.send(bytes_data=audio)
 
     async def _send_json(self, payload: dict):
         await self.send(text_data=json.dumps(payload))

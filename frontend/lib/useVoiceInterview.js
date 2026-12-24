@@ -8,6 +8,7 @@ const SILENCE_MS = 1400;        // silence that ends an answer
 const MIN_SPEECH_MS = 450;      // shorter blips (coughs, clicks) are discarded
 const MAX_UTTERANCE_MS = 90000; // hard cap on a single answer
 const IDLE_RESTART_MS = 12000;  // recycle the recorder if nobody speaks
+const NUDGE_AFTER_MS = 25000;   // silence after the AI's question before it checks in (once per question)
 
 function pickMime() {
   if (typeof MediaRecorder === "undefined") return "";
@@ -37,6 +38,15 @@ export function useVoiceInterview(token) {
   const rafRef = useRef(0);
   const audioRef = useRef(null);
   const endedRef = useRef(false);
+  // Reply playback queue. Each item: { text, final, wantsAudio, audioBuffer }.
+  // The server sends a reply as one or more chunks: an `ai_text` JSON message,
+  // followed by that chunk's MP3 when has_audio is true.
+  const queueRef = useRef([]);
+  const playingRef = useRef(false);      // something is actually playing right now
+  const replyCompleteRef = useRef(true); // last chunk of the current reply has arrived
+  const pumpRef = useRef(null);
+  const listenSinceRef = useRef(0);   // when the candidate was last handed the turn or last spoke
+  const nudgedRef = useRef(false);    // a silence nudge was already sent for this question
   const vadRef = useRef({ speaking: false, speechStart: 0, lastVoice: 0, recStart: 0 });
 
   const setStatus = useCallback((s) => {
@@ -95,6 +105,17 @@ export function useVoiceInterview(token) {
     rec.stop();
   }, [beginRecording, setStatus]);
 
+  /** Throw away an in-progress recording without uploading it or re-arming the recorder. */
+  const discardRecording = useCallback(() => {
+    const rec = recRef.current;
+    recRef.current = null;
+    chunksRef.current = [];
+    if (!rec || rec.state === "inactive") return;
+    rec.ondataavailable = null;
+    rec.onstop = null;
+    try { rec.stop(); } catch { /* already stopped */ }
+  }, []);
+
   // One animation-frame loop for the whole session: measures mic level and runs the VAD.
   const tick = useCallback(() => {
     rafRef.current = requestAnimationFrame(tick);
@@ -117,6 +138,7 @@ export function useVoiceInterview(token) {
 
     if (rms > SPEECH_THRESHOLD) {
       vad.lastVoice = now;
+      listenSinceRef.current = now;
       if (!vad.speaking) { vad.speaking = true; vad.speechStart = now; }
     }
 
@@ -125,60 +147,114 @@ export function useVoiceInterview(token) {
       const total = now - vad.speechStart;
       if (silentFor > SILENCE_MS || total > MAX_UTTERANCE_MS) {
         if (vad.lastVoice - vad.speechStart >= MIN_SPEECH_MS) {
+          nudgedRef.current = false; // a real answer: the next question may be nudged again
           setStatus("thinking");
           stopRecording(true);
         } else {
           stopRecording(false); // just a blip
         }
       }
+    } else if (!nudgedRef.current && listenSinceRef.current && now - listenSinceRef.current > NUDGE_AFTER_MS) {
+      const ws = wsRef.current;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        nudgedRef.current = true;
+        ws.send(JSON.stringify({ type: "nudge" }));
+      }
     } else if (now - vad.recStart > IDLE_RESTART_MS) {
       stopRecording(false); // nobody spoke - recycle so the buffer stays small
     }
   }, [setStatus, stopRecording]);
 
-  const afterSpeaking = useCallback(() => {
+  const afterReply = useCallback(() => {
     if (endedRef.current) {
       setStatus("ended");
       cleanup();
       return;
     }
+    listenSinceRef.current = performance.now();
     setStatus("listening");
     beginRecording();
   }, [beginRecording, cleanup, setStatus]);
 
-  const playAudio = useCallback((buffer) => {
-    const url = URL.createObjectURL(new Blob([buffer], { type: "audio/mpeg" }));
-    const audio = new Audio(url);
-    audioRef.current = audio;
+  // Plays queued chunks in order, one at a time.
+  const pump = useCallback(() => {
+    if (playingRef.current) return;
+    const next = queueRef.current[0];
+    if (!next) {
+      // Queue drained: hand the turn back only once the whole reply has arrived.
+      if (replyCompleteRef.current) afterReply();
+      return;
+    }
+    if (next.wantsAudio && !next.audioBuffer) return; // MP3 still on its way
+    queueRef.current.shift();
+    playingRef.current = true;
     setStatus("speaking");
-    const done = () => { URL.revokeObjectURL(url); afterSpeaking(); };
-    audio.onended = done;
-    audio.onerror = done;
-    audio.play().catch(done);
-  }, [afterSpeaking, setStatus]);
+    setCaption(next.text);
 
-  const speakFallback = useCallback((text) => {
-    setStatus("speaking");
-    if (typeof window === "undefined" || !window.speechSynthesis) return afterSpeaking();
-    const u = new SpeechSynthesisUtterance(text);
-    u.onend = afterSpeaking;
-    u.onerror = afterSpeaking;
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      playingRef.current = false;
+      if (next.final) endedRef.current = true;
+      pumpRef.current();
+    };
+
+    if (next.audioBuffer) {
+      const url = URL.createObjectURL(new Blob([next.audioBuffer], { type: "audio/mpeg" }));
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      const onDone = () => { URL.revokeObjectURL(url); done(); };
+      audio.onended = onDone;
+      audio.onerror = onDone;
+      audio.play().catch(onDone);
+      return;
+    }
+    if (typeof window === "undefined" || !window.speechSynthesis) {
+      done();
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(next.text);
+    u.onend = done;
+    u.onerror = done;
     window.speechSynthesis.speak(u);
-  }, [afterSpeaking, setStatus]);
+  }, [afterReply, setStatus]);
+
+  pumpRef.current = pump;
 
   const handleMessage = useCallback((event) => {
     if (typeof event.data !== "string") {
-      playAudio(event.data); // binary = MP3 of the AI's reply
+      // Binary = MP3 for the oldest ai_text chunk still waiting for its audio.
+      const waiting = queueRef.current.find((item) => item.wantsAudio && !item.audioBuffer);
+      if (waiting) {
+        waiting.audioBuffer = event.data;
+      } else {
+        queueRef.current.push({ text: "", final: false, wantsAudio: true, audioBuffer: event.data });
+      }
+      pump();
       return;
     }
     let msg;
     try { msg = JSON.parse(event.data); } catch { return; }
 
     switch (msg.type) {
-      case "ai_text":
-        setCaption(msg.text);
-        if (!msg.has_audio) speakFallback(msg.text);
+      case "ai_text": {
+        const index = typeof msg.chunk_index === "number" ? msg.chunk_index : 0;
+        const count = typeof msg.chunk_count === "number" ? msg.chunk_count : 1;
+        replyCompleteRef.current = index >= count - 1;
+        queueRef.current.push({
+          text: msg.text,
+          final: !!msg.final,
+          wantsAudio: !!msg.has_audio,
+          audioBuffer: null,
+        });
+        // The AI is talking: drop any open recording (e.g. after a silence nudge) and keep
+        // the VAD from re-arming while we wait for this chunk's audio.
+        discardRecording();
+        if (statusRef.current !== "speaking") setStatus("speaking");
+        pump();
         break;
+      }
       case "thinking":
         break;
       case "no_speech":
@@ -190,7 +266,7 @@ export function useVoiceInterview(token) {
         break;
       case "ended":
         endedRef.current = true;
-        if (statusRef.current !== "speaking") {
+        if (!playingRef.current && queueRef.current.length === 0) {
           setStatus("ended");
           cleanup();
         }
@@ -203,11 +279,16 @@ export function useVoiceInterview(token) {
       default:
         break;
     }
-  }, [beginRecording, cleanup, playAudio, setStatus, speakFallback]);
+  }, [beginRecording, cleanup, discardRecording, pump, setStatus]);
 
   const start = useCallback(async () => {
     setError("");
     endedRef.current = false;
+    queueRef.current = [];
+    playingRef.current = false;
+    replyCompleteRef.current = true;
+    nudgedRef.current = false;
+    listenSinceRef.current = 0;
     try {
       setStatus("connecting");
       const stream = await navigator.mediaDevices.getUserMedia({

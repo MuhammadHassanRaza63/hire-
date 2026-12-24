@@ -1,4 +1,5 @@
 import json
+import logging
 from typing import Any, Dict, List
 
 from . import config, prompts
@@ -6,6 +7,7 @@ from .llm import chat, chat_json, clean_spoken
 from .state import InterviewState
 
 VALID_ACTIONS = {"followup", "clarify", "next", "wrap_up"}
+log = logging.getLogger(__name__)
 
 
 # --------------------------------------------------------------------------- helpers
@@ -106,7 +108,17 @@ async def ask_question(state: InterviewState) -> Dict[str, Any]:
         transcript=format_transcript(transcript),
         instruction=instruction,
     )
-    text = clean_spoken(await chat(persona(state), user, temperature=0.6, max_tokens=220))
+    try:
+        text = clean_spoken(await chat(persona(state), user, temperature=0.6, max_tokens=220))
+    except Exception:
+        log.exception("ask_question LLM call failed; using the planned opening question")
+        text = ""
+    if not text:  # an LLM outage must not stall the call: ask the planned question verbatim
+        question = clean_spoken(topic.get("opening_question", "")) or f"Tell me about {topic.get('topic', 'your experience')}."
+        if is_first:
+            text = f"Hi {first_name(state)}, thanks for joining. Let's get started. {question}"
+        else:
+            text = f"Thanks. Let's move on. {question}"
     return {
         "reply": text,
         "transcript": transcript + [{"role": "ai", "text": text}],
@@ -143,6 +155,7 @@ async def decide(state: InterviewState) -> Dict[str, Any]:
             max_tokens=500,
         )
     except Exception:  # an LLM hiccup must never kill the interview
+        log.exception("decide LLM call failed; moving to the next topic")
         data = {}
 
     action = data.get("action") if data.get("action") in VALID_ACTIONS else "next"
@@ -187,14 +200,23 @@ async def advance_topic(state: InterviewState) -> Dict[str, Any]:
 
 
 async def wrap_up(state: InterviewState) -> Dict[str, Any]:
-    text = clean_spoken(
-        await chat(
-            persona(state),
-            prompts.WRAP_UP.format(candidate_name=first_name(state)),
-            temperature=0.5,
-            max_tokens=120,
+    try:
+        text = clean_spoken(
+            await chat(
+                persona(state),
+                prompts.WRAP_UP.format(candidate_name=first_name(state)),
+                temperature=0.5,
+                max_tokens=120,
+            )
         )
-    )
+    except Exception:
+        log.exception("wrap_up LLM call failed; using the standard closing")
+        text = ""
+    if not text:
+        text = (
+            f"That's all the questions I have, {first_name(state)}. Thank you for your time today. "
+            "The hiring team will review the interview and be in touch. Goodbye."
+        )
     return {
         "reply": text,
         "transcript": state.get("transcript", []) + [{"role": "ai", "text": text}],

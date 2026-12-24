@@ -1,22 +1,35 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import MicWave from "../../../components/MicWave";
+import { Wordmark } from "../../../components/Brand";
+import Icon from "../../../components/Icon";
+import Spinner from "../../../components/Spinner";
 import { api } from "../../../lib/api";
 import { useVoiceInterview } from "../../../lib/useVoiceInterview";
 
-const STATUS_TEXT = {
-  connecting: "Connecting...",
-  thinking: "One moment...",
-  speaking: "Interviewer is speaking",
-  listening: "Your turn. Speak when you're ready.",
+const STATUS = {
+  connecting: { text: "Connecting...", tone: "bg-fog text-slate2", dot: "bg-slate2/50" },
+  thinking: { text: "Interviewer is thinking", tone: "bg-fog text-slate2", dot: "bg-slate2 animate-pulse" },
+  speaking: { text: "Interviewer is speaking", tone: "bg-tide-light text-tide-dark", dot: "bg-tide animate-pulse" },
+  listening: { text: "Your turn. Speak when you're ready.", tone: "bg-[#e9f4ed] text-pine", dot: "bg-pine animate-pulse" },
 };
+
+const TIPS = [
+  ["volume", "Find a quiet spot", "Background noise makes it harder to hear you."],
+  ["headphones", "Use headphones", "They stop the interviewer's voice echoing into your mic."],
+  ["mic", "Speak naturally", "Pause when you're done. The interviewer will reply."],
+];
+
+const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 export default function CandidateInterview() {
   const { token } = useParams();
   const [info, setInfo] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [consent, setConsent] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const startedAt = useRef(0);
   const { status, caption, level, error, start, end } = useVoiceInterview(token);
 
   useEffect(() => {
@@ -25,91 +38,171 @@ export default function CandidateInterview() {
       .catch(() => setLoadError("This interview link is not valid. Check the link you were sent."));
   }, [token]);
 
-  if (loadError) return <Screen title="Link not valid" body={loadError} />;
-  if (!info) return <Screen title="" body="" />;
-  if (info.state === "completed") return <Screen title="Interview completed" body="You've already finished this interview. Thank you." />;
-  if (info.state === "expired") return <Screen title="This link has expired" body="Ask the hiring team to send you a new interview link." />;
+  // Local call timer, for the candidate's reference only.
+  const inCall = ["thinking", "speaking", "listening"].includes(status);
+  useEffect(() => {
+    if (!inCall) return;
+    if (!startedAt.current) startedAt.current = Date.now();
+    const t = setInterval(() => setElapsed(Math.floor((Date.now() - startedAt.current) / 1000)), 1000);
+    return () => clearInterval(t);
+  }, [inCall]);
+
+  if (loadError) return <Screen icon="x" tone="brick" title="Link not valid" body={loadError} />;
+  if (!info) return <Screen loading />;
+  if (info.state === "completed") return <Screen icon="check" tone="pine" title="Interview completed" body="You've already finished this interview. Thank you for your time." />;
+  if (info.state === "expired") return <Screen icon="clock" tone="brick" title="This link has expired" body="Ask the hiring team to send you a new interview link." />;
 
   const firstName = (info.candidate_name || "").split(" ")[0];
 
   if (status === "ended") {
-    return <Screen title="Thank you, that's everything" body={`The hiring team at ${info.company_name} will review your interview and get back to you. You can close this tab.`} />;
-  }
-
-  if (status === "idle" || (status === "error" && !caption)) {
     return (
-      <main className="flex min-h-screen flex-col items-center px-6 py-10 text-center">
-        <div className="flex w-full flex-1 flex-col items-center justify-center">
-          <h1 className="font-display text-4xl font-semibold sm:text-5xl">Hi {firstName}.</h1>
-          <p className="mt-4 max-w-md text-lg leading-relaxed text-slate2">
-            This is a spoken interview for the {info.job_title} role at {info.company_name}. It takes about {info.max_minutes} minutes.
-            Find a quiet spot, use headphones if you can, and speak naturally.
-          </p>
-          {error && <p role="alert" className="mt-6 max-w-md rounded-md bg-brick/10 px-4 py-3 text-sm text-brick">{error}</p>}
-          <label className="mt-8 flex max-w-md cursor-pointer items-start gap-3 text-left text-sm text-slate2">
-            <input
-              type="checkbox"
-              checked={consent}
-              onChange={(e) => setConsent(e.target.checked)}
-              className="mt-0.5 h-4 w-4 flex-none rounded border-mist text-tide focus:ring-tide"
-            />
-            <span>
-              I understand this is an AI-led interview: my voice is transcribed, and the transcript and an
-              automated evaluation are shared with {info.company_name}.
-            </span>
-          </label>
-          <button
-            onClick={start}
-            disabled={!consent}
-            className="mt-6 rounded-full bg-tide px-8 py-3.5 text-lg font-medium text-white hover:bg-tide-dark disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Allow microphone and begin
-          </button>
-        </div>
-        <PoweredBy />
-      </main>
+      <Screen icon="check" tone="pine" title={`Thank you, ${firstName}`}
+        body={`That's everything. The hiring team at ${info.company_name} will review your interview and get back to you. You can close this tab.`} />
     );
   }
 
+  /* ---------------- pre-call ---------------- */
+  if (status === "idle" || (status === "error" && !caption)) {
+    return (
+      <Shell company={info.company_name}>
+        <div className="w-full max-w-xl animate-fade-up">
+          <div className="card overflow-hidden">
+            <div className="backdrop-ink relative px-6 py-8 text-white sm:px-8">
+              <div className="grid-lines pointer-events-none absolute inset-0" />
+              <div className="relative">
+                <p className="eyebrow text-tide-bright">{info.company_name}</p>
+                <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">Hi {firstName}, welcome.</h1>
+                <p className="mt-3 leading-relaxed text-white/70">
+                  This is a short spoken interview for the <span className="font-medium text-white">{info.job_title}</span> role,
+                  led by an AI interviewer that has read your CV.
+                </p>
+                <div className="mt-5 flex flex-wrap gap-2 text-xs">
+                  <span className="chip gap-1.5 bg-white/10 text-white/85"><Icon name="clock" className="h-3.5 w-3.5" /> About {info.max_minutes} minutes</span>
+                  <span className="chip gap-1.5 bg-white/10 text-white/85"><Icon name="mic" className="h-3.5 w-3.5" /> Voice only, no video</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-6 py-6 sm:px-8">
+              <ul className="grid gap-3 sm:grid-cols-3">
+                {TIPS.map(([icon, title, body]) => (
+                  <li key={title} className="flex gap-3 rounded-xl border border-mist bg-fog/50 p-3.5 sm:block">
+                    <span className="flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-white text-tide shadow-card"><Icon name={icon} /></span>
+                    <div>
+                      <p className="text-sm font-medium sm:mt-2.5">{title}</p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-slate2">{body}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              {error && <p role="alert" className="alert-error mt-5">{error}</p>}
+
+              <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-xl border border-mist p-4 text-sm text-slate2 transition hover:border-tide/40">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 flex-none accent-tide"
+                />
+                <span>
+                  I understand this is an AI-led interview: my voice is transcribed, and the transcript and an
+                  automated evaluation are shared with {info.company_name}.
+                </span>
+              </label>
+
+              <button onClick={start} disabled={!consent} className="btn-primary mt-5 w-full rounded-xl py-3.5 text-base">
+                <Icon name="mic" className="h-5 w-5" />
+                Allow microphone and begin
+              </button>
+              <p className="mt-3 text-center text-xs text-slate2">Works best in Chrome on a laptop or desktop.</p>
+            </div>
+          </div>
+        </div>
+      </Shell>
+    );
+  }
+
+  /* ---------------- in call ---------------- */
+  const s = STATUS[status];
   return (
-    <main className="flex min-h-screen flex-col items-center px-6 py-10">
-      <div className="h-8" />
-      <div className="flex w-full flex-1 flex-col items-center justify-center">
+    <Shell
+      company={info.company_name}
+      right={inCall && (
+        <span className="chip gap-1.5 bg-white font-mono tabular-nums text-slate2 ring-1 ring-mist">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brick" /> {clock(elapsed)}
+        </span>
+      )}
+    >
+      <div className="flex w-full max-w-2xl flex-col items-center">
+        <p className="text-sm font-medium text-slate2">{info.job_title} interview</p>
         <MicWave status={status} level={level} />
-        <p className="mt-2 text-sm text-slate2" aria-live="polite">
-          {status === "error" ? "" : STATUS_TEXT[status]}
-        </p>
-        {error && <p role="alert" className="mt-4 max-w-md rounded-md bg-brick/10 px-4 py-3 text-center text-sm text-brick">{error}</p>}
-        {caption && (
-          <p className="mt-6 max-w-xl text-center text-lg leading-relaxed text-ink/80">{caption}</p>
+
+        {s && status !== "error" && (
+          <span className={`chip gap-2 px-3.5 py-1.5 text-sm ${s.tone}`} aria-live="polite">
+            <span className={`h-2 w-2 rounded-full ${s.dot}`} /> {s.text}
+          </span>
         )}
+        {error && <p role="alert" className="alert-error mt-4 max-w-md text-center">{error}</p>}
+
+        <div className="mt-8 min-h-[96px] w-full">
+          {caption && (
+            <div className="card mx-auto max-w-xl px-6 py-5 text-center animate-fade-up" key={caption}>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate2">Interviewer</p>
+              <p className="mt-2 text-lg leading-relaxed text-ink/85">{caption}</p>
+            </div>
+          )}
+        </div>
       </div>
-      <div className="flex flex-col items-center gap-3">
+
+      <div className="mt-10">
         <button
-          onClick={end}
+          onClick={() => {
+            if (window.confirm("End the interview now? You won't be able to continue it later.")) end();
+          }}
           disabled={status === "error" || status === "connecting"}
-          className="text-sm text-slate2 underline-offset-4 hover:text-ink hover:underline disabled:opacity-40"
+          className="btn-secondary rounded-full px-5 text-slate2 hover:border-brick/40 hover:bg-[#fbecea] hover:text-brick"
         >
-          End interview
+          <Icon name="phoneOff" /> End interview
         </button>
-        <PoweredBy />
       </div>
-    </main>
+    </Shell>
   );
 }
 
-function Screen({ title, body }) {
+function Shell({ company, right, children }) {
   return (
-    <main className="flex min-h-screen flex-col items-center px-6 py-10 text-center">
-      <div className="flex w-full flex-1 flex-col items-center justify-center">
-        {title && <h1 className="font-display text-4xl font-semibold">{title}</h1>}
-        {body && <p className="mt-4 max-w-md text-lg leading-relaxed text-slate2">{body}</p>}
-      </div>
-      <PoweredBy />
-    </main>
+    <div className="backdrop-brand flex min-h-screen flex-col">
+      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-5 py-5">
+        <Wordmark />
+        <div className="flex items-center gap-3">
+          {right}
+          {company && !right && <span className="text-sm text-slate2">Interview for {company}</span>}
+        </div>
+      </header>
+      <main className="flex flex-1 flex-col items-center justify-center px-5 pb-10">{children}</main>
+      <footer className="pb-6 text-center text-xs text-slate2/70">
+        <span className="inline-flex items-center gap-1.5"><Icon name="shield" className="h-3.5 w-3.5" /> Powered by HirePlus. Your interview is private to the hiring team.</span>
+      </footer>
+    </div>
   );
 }
 
-function PoweredBy() {
-  return <p className="mt-6 text-xs text-slate2/70">Powered by HirePlus</p>;
+function Screen({ icon, tone, title, body, loading }) {
+  const toneCls = tone === "pine" ? "bg-[#e9f4ed] text-pine" : tone === "brick" ? "bg-[#fbecea] text-brick" : "bg-tide-light text-tide";
+  return (
+    <Shell>
+      {loading ? (
+        <Spinner className="h-6 w-6 text-tide" />
+      ) : (
+        <div className="card w-full max-w-md animate-fade-up px-8 py-10 text-center">
+          <span className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl ${toneCls}`}>
+            <Icon name={icon} className="h-6 w-6" strokeWidth={2} />
+          </span>
+          <h1 className="mt-5 font-display text-2xl font-semibold tracking-tight">{title}</h1>
+          <p className="mt-2 leading-relaxed text-slate2">{body}</p>
+        </div>
+      )}
+    </Shell>
+  );
 }

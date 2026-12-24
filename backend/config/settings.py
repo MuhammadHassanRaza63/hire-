@@ -15,9 +15,19 @@ def env_list(name, default=""):
     return [x.strip() for x in os.getenv(name, default).split(",") if x.strip()]
 
 
-SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-insecure-change-me")
+_DEV_SECRET = "dev-insecure-change-me"
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", _DEV_SECRET)
 DEBUG = env_bool("DJANGO_DEBUG", True)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+
+if not DEBUG:
+    # Refuse to boot a production server with development secrets.
+    from django.core.exceptions import ImproperlyConfigured
+
+    if SECRET_KEY in ("", _DEV_SECRET, "change-me") or len(SECRET_KEY) < 32:
+        raise ImproperlyConfigured("Set DJANGO_SECRET_KEY to a long random value when DJANGO_DEBUG=False.")
+    if not os.getenv("GROQ_API_KEY"):
+        raise ImproperlyConfigured("GROQ_API_KEY is required when DJANGO_DEBUG=False.")
 
 INSTALLED_APPS = [
     "daphne",  # must be first so `runserver` serves ASGI (WebSockets)
@@ -36,6 +46,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",  # serves /static/ (admin CSS) in production
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -108,10 +119,49 @@ AUTH_PASSWORD_VALIDATORS = [
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.TokenAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": os.getenv("THROTTLE_ANON", "60/min"),
+        "user": os.getenv("THROTTLE_USER", "300/min"),
+        "auth": os.getenv("THROTTLE_AUTH", "10/min"),          # login + register, per IP
+        "create_interview": os.getenv("THROTTLE_CREATE", "30/hour"),  # each one costs LLM calls
+    },
 }
+
+# Throttle counters live in the cache. Use Redis when available so limits hold across workers.
+if os.getenv("REDIS_URL"):
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": os.getenv("REDIS_URL")}}
+
+# Behind a reverse proxy (nginx, a load balancer) set this so throttling sees the real client IP.
+NUM_PROXIES = int(os.getenv("NUM_PROXIES", "0"))
+if NUM_PROXIES:
+    REST_FRAMEWORK["NUM_PROXIES"] = NUM_PROXIES
 
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:3000")
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/")
+# Browsers opening the WebSocket must come from one of these origins (the frontend).
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", ",".join(CORS_ALLOWED_ORIGINS))
+
+# ---- Upload limits -----------------------------------------------------------------
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+CV_MAX_BYTES = 8 * 1024 * 1024
+CV_MAX_PAGES = int(os.getenv("CV_MAX_PAGES", "20"))
+WS_MAX_AUDIO_BYTES = 8 * 1024 * 1024  # one spoken answer; 90 s of opus is far below this
+
+# ---- Production hardening (only when DEBUG is off) -----------------------------------
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", True)
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "0"))  # raise once HTTPS is confirmed
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = "same-origin"
+    X_FRAME_OPTIONS = "DENY"
 
 # ---- Email ---------------------------------------------------------------------
 # Console backend by default: emails are printed to the runserver console, no SMTP needed.
@@ -131,6 +181,10 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"  # CVs are private: deliberately NOT served over HTTP
 
@@ -139,10 +193,18 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # ---- Interview behaviour -----------------------------------------------------
 INTERVIEW_LINK_TTL_HOURS = int(os.getenv("INTERVIEW_LINK_TTL_HOURS", "48"))
 INTERVIEW_MAX_MINUTES = int(os.getenv("INTERVIEW_MAX_MINUTES", "20"))
+# `manage.py purge_old_data` deletes candidates (CV file, transcript, report) older than this.
+DATA_RETENTION_DAYS = int(os.getenv("DATA_RETENTION_DAYS", "180"))
 
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
-    "root": {"handlers": ["console"], "level": "INFO"},
+    "root": {"handlers": ["console"], "level": os.getenv("LOG_LEVEL", "INFO")},
+    # Third-party HTTP clients log full request bodies at DEBUG; keep CV / transcript text out of logs.
+    "loggers": {
+        "httpx": {"level": "WARNING"},
+        "httpcore": {"level": "WARNING"},
+        "groq": {"level": "WARNING"},
+    },
 }

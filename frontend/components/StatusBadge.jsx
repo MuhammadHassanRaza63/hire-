@@ -1,17 +1,22 @@
 const STYLES = {
-  pending: "bg-mist text-slate2",
-  live: "bg-signal/20 text-[#8a5a00]",
-  completed: "bg-pine/15 text-pine",
-  expired: "bg-brick/15 text-brick",
+  pending: "bg-fog text-slate2 ring-mist",
+  live: "bg-[#fdf3e1] text-[#8a5a00] ring-signal/30",
+  completed: "bg-[#e9f4ed] text-pine ring-pine/20",
+  expired: "bg-[#fbecea] text-brick ring-brick/20",
 };
+const DOTS = { pending: "bg-slate2/50", live: "bg-signal animate-pulse", completed: "bg-pine", expired: "bg-brick" };
+const LABELS = { pending: "Not started", live: "In progress", completed: "Completed", expired: "Link expired" };
+
+export function statusKey(interview) {
+  return interview.is_expired ? "expired" : interview.status;
+}
 
 export default function StatusBadge({ interview }) {
-  const key = interview.is_expired ? "expired" : interview.status;
-  const label = { pending: "Not started", live: "In progress", completed: "Completed", expired: "Link expired" }[key];
+  const key = statusKey(interview);
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${STYLES[key]}`}>
-      {key === "live" && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-signal" />}
-      {label}
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${STYLES[key]}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${DOTS[key]}`} />
+      {LABELS[key]}
     </span>
   );
 }
