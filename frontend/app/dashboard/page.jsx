@@ -223,49 +223,46 @@ export default function Dashboard() {
               </FormStep>
 
               <FormStep n={2} title="The candidate">
-                {/* details on the left, CV on the right */}
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-3">
-                    <label className="label">Full name
-                      <input className="input" value={form.candidate_name} onChange={set("candidate_name")} required />
-                    </label>
-                    <label className="label">Email <span className="font-normal text-slate2">(optional)</span>
-                      <input type="email" className="input" value={form.candidate_email} onChange={set("candidate_email")} />
-                    </label>
-                  </div>
+                <label className="label">Full name
+                  <input className="input" value={form.candidate_name} onChange={set("candidate_name")} required />
+                </label>
+                <label className="label">Email <span className="font-normal text-slate2">(optional)</span>
+                  <input type="email" className="input" value={form.candidate_email} onChange={set("candidate_email")} />
+                </label>
 
-                  <div className="flex flex-col">
-                    <span className="label">CV</span>
-                    {cv ? (
-                      <div className="mt-1.5 flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-mint/40 bg-mint-light/60 px-3 py-3 text-center">
-                        <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-white text-mint-dark shadow-card">
-                          <Icon name="file" />
-                        </span>
-                        <p className="w-full truncate text-sm font-medium" title={cv.name}>{cv.name}</p>
+                <div>
+                  <span className="label">CV</span>
+                  {cv ? (
+                    <div className="mt-1.5 flex items-center gap-3 rounded-xl border border-mint/40 bg-mint-light/60 px-3 py-2.5">
+                      <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-white text-mint-dark shadow-card">
+                        <Icon name="file" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium" title={cv.name}>{cv.name}</p>
                         <p className="text-xs text-slate2">{(cv.size / 1024).toFixed(0)} KB, PDF</p>
-                        <button type="button" onClick={clearFile} className="btn-ghost btn-sm -mb-1 hover:text-brick" aria-label="Remove CV">
-                          <Icon name="x" className="h-3.5 w-3.5" /> Remove
-                        </button>
                       </div>
-                    ) : (
-                      <label
-                        onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-                        onDragLeave={() => setDragging(false)}
-                        onDrop={(e) => { e.preventDefault(); setDragging(false); pickFile(e.dataTransfer.files[0]); }}
-                        className={`mt-1.5 flex flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-3 py-4 text-center transition ${
-                          dragging ? "border-mint bg-mint-light/60" : "border-mist bg-fog/50 hover:border-mint/60 hover:bg-mint-light/30"
-                        }`}
-                      >
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-mint-dark shadow-card">
-                          <Icon name="upload" />
-                        </span>
-                        <span className="mt-2 text-sm font-medium">Drop CV or <span className="text-mint-dark">browse</span></span>
-                        <span className="mt-0.5 text-xs text-slate2">PDF, up to 8 MB</span>
-                        <input ref={fileRef} type="file" accept="application/pdf" className="sr-only"
-                          onChange={(e) => pickFile(e.target.files[0] || null)} />
-                      </label>
-                    )}
-                  </div>
+                      <button type="button" onClick={clearFile} className="btn-ghost p-1.5 hover:text-brick" aria-label="Remove CV">
+                        <Icon name="x" />
+                      </button>
+                    </div>
+                  ) : (
+                    <label
+                      onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+                      onDragLeave={() => setDragging(false)}
+                      onDrop={(e) => { e.preventDefault(); setDragging(false); pickFile(e.dataTransfer.files[0]); }}
+                      className={`mt-1.5 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-6 text-center transition ${
+                        dragging ? "border-mint bg-mint-light/60" : "border-mist bg-fog/50 hover:border-mint/60 hover:bg-mint-light/30"
+                      }`}
+                    >
+                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-mint-dark shadow-card">
+                        <Icon name="upload" />
+                      </span>
+                      <span className="mt-2.5 text-sm font-medium">Drop the CV here or <span className="text-mint-dark">browse</span></span>
+                      <span className="mt-0.5 text-xs text-slate2">Text-based PDF, up to 8 MB</span>
+                      <input ref={fileRef} type="file" accept="application/pdf" className="sr-only"
+                        onChange={(e) => pickFile(e.target.files[0] || null)} />
+                    </label>
+                  )}
                 </div>
               </FormStep>
 
